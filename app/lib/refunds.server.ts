@@ -11,10 +11,13 @@ import {
   RefundStatus,
 } from "~/db/schema";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import {
+  REFUND_COMPLETION_LIMIT,
+  REFUND_WATCH_LIMIT_SECONDS,
+  REFUND_WINDOW_DAYS,
+} from "./refund-review";
 
-export const REFUND_WINDOW_DAYS = 14;
-export const REFUND_WATCH_LIMIT_SECONDS = 2 * 60 * 60;
-export const REFUND_COMPLETION_LIMIT = 0.5;
+export { REFUND_COMPLETION_LIMIT, REFUND_WATCH_LIMIT_SECONDS, REFUND_WINDOW_DAYS };
 
 export type Purchase = typeof purchases.$inferSelect;
 
@@ -37,14 +40,14 @@ export type RefundEligibility =
 
 // The refund window is counted in whole days, not hours: someone who buys at
 // 23:00 should still get the whole of their fourteenth day.
-function calendarDay(when: Date): string {
+export function calendarDay(when: Date): string {
   const year = when.getFullYear();
   const month = String(when.getMonth() + 1).padStart(2, "0");
   const day = String(when.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
-function lastDayOfRefundWindow(purchasedAtIso: string): string {
+export function lastDayOfRefundWindow(purchasedAtIso: string): string {
   const deadline = new Date(purchasedAtIso);
   deadline.setDate(deadline.getDate() + REFUND_WINDOW_DAYS);
   return calendarDay(deadline);
