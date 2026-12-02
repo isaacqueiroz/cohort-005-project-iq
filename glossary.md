@@ -25,6 +25,12 @@ _Avoid_: Platform admin, superuser
 The User who made a given Purchase. Not necessarily a Student of that course: a Team Admin can buy Seats for others.
 _Avoid_: Customer, purchaser
 
+### Learning
+
+**Progress**:
+A Student's record in a course: lessons completed, video watched and quizzes attempted. It belongs to the Student, not to an Enrollment, so it outlives a Refund and comes back if they buy again.
+_Avoid_: History, completion (when meaning the whole record)
+
 ### Purchasing
 
 **Purchase**:
@@ -71,15 +77,15 @@ _Avoid_: Geo-block, country lock
 ### Refunds
 
 **Refund Request**:
-A Student's ask to get their money back for one Purchase, in their own words. It is either open, approved, or declined.
+A Buyer's ask to get their money back for one Purchase, in their own words. It is either open, approved, or declined, and only an Admin decides it. Declining needs a note from the Admin, which the Buyer receives; they may open a new Refund Request afterwards while the Purchase still has Refund Eligibility. For a solo Purchase the Buyer is also the Student.
 _Avoid_: Cancellation, Reversal, Chargeback, return, money-back request
 
 **Refund**:
-Money actually given back for a Purchase. Exists only when a Refund Request is approved.
+Money actually given back for a Purchase. Exists only when a Refund Request is approved. Approval ends the Enrollment that Purchase gave and removes the Student's course rating; their Progress and comments are kept. Access continues while the request is open. Cadence records the Refund; the money itself is returned outside Cadence.
 _Avoid_: Cancellation, Reversal, Chargeback, cashback
 
 **Refund Window**:
-The 14 calendar days after a Purchase, counted in whole days, during which a Refund Request may be opened.
+The 14 calendar days after a Purchase, counted in whole days, during which a Refund Request may be opened. It limits opening only: a request opened inside the window can still be decided after it closes.
 _Avoid_: Cancel window
 
 **Refund Eligibility**:

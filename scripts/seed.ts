@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { eq, gte, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -12,6 +12,7 @@ import {
   LessonProgressStatus,
   QuestionType,
   TeamMemberRole,
+  RefundStatus,
 } from "../app/db/schema";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -2714,7 +2715,7 @@ This course is still in draft while the cluster examples are rewritten against t
   );
 
   // Four seats on Design Systems, bought during launch week, none claimed yet.
-  createTeamPurchase(
+  const designTeam = createTeamPurchase(
     "marta.novak@student.dev",
     course3,
     4,
@@ -2722,6 +2723,103 @@ This course is still in draft while the cluster examples are rewritten against t
     4,
     []
   );
+
+  // ─── Refund Requests ───
+  // Four Refund Requests for the Admin review screen: three open and one
+  // declined. Each was opened inside the Refund Window of its Purchase, so the
+  // dates read like real history.
+
+  function requireRow<T>(row: T | undefined, what: string): T {
+    if (!row) throw new Error(`The seed needs ${what}.`);
+    return row;
+  }
+
+  function requestRefund(values: typeof schema.refunds.$inferInsert) {
+    db.insert(schema.refunds).values(values).run();
+  }
+
+  // Sophia has one lesson of progress on her solo Purchase, bought 15 days ago.
+  const sophiaPurchase = requireRow(
+    db
+      .select()
+      .from(schema.purchases)
+      .where(
+        and(
+          eq(
+            schema.purchases.userId,
+            studentByEmail("sophia.davis@student.dev").id
+          ),
+          eq(schema.purchases.courseId, course1.id)
+        )
+      )
+      .get(),
+    "Sophia's solo Purchase on course 1"
+  );
+
+  requestRefund({
+    purchaseId: sophiaPurchase.id,
+    status: RefundStatus.Requested,
+    reason:
+      "The pace is much faster than I expected and I do not have the time to keep up. I would like my money back, please.",
+    requestedAt: daysAgo(13),
+  });
+
+  // The team that bought four Design Systems seats in launch week and has not
+  // claimed any of them. The request is for the whole Purchase.
+  requestRefund({
+    purchaseId: designTeam.purchase.id,
+    status: RefundStatus.Requested,
+    reason:
+      "We bought four seats for the launch week but nobody has been able to start. We would like a refund for the whole purchase.",
+    requestedAt: daysAgo(3),
+  });
+
+  // Two solo Purchases made in the last twelve days, for the two Refund
+  // Requests that come from generated history. Each request is opened two days
+  // after its Purchase.
+  const recentSoloPurchases = db
+    .select()
+    .from(schema.purchases)
+    .where(
+      and(
+        gte(schema.purchases.createdAt, daysAgo(12)),
+        lte(schema.purchases.createdAt, daysAgo(4)),
+        sql`${schema.purchases.id} NOT IN (SELECT ${schema.seats.purchaseId} FROM ${schema.seats})`
+      )
+    )
+    .orderBy(schema.purchases.createdAt)
+    .all();
+
+  const [generatedOpen, generatedDeclined] = recentSoloPurchases;
+  if (recentSoloPurchases.length < 2 || !generatedOpen || !generatedDeclined) {
+    throw new Error("The seed needs two solo Purchases from the last 12 days.");
+  }
+
+  const dayAfter = (iso: string, days: number) =>
+    new Date(Date.parse(iso) + days * 86_400_000).toISOString();
+
+  requestRefund({
+    purchaseId: generatedOpen.id,
+    status: RefundStatus.Requested,
+    reason:
+      "I bought this to learn for a job interview, but I have found a course that suits me better. Please refund this purchase.",
+    requestedAt: dayAfter(generatedOpen.createdAt, 2),
+  });
+
+  const declinedRequestedAt = dayAfter(generatedDeclined.createdAt, 2);
+  requestRefund({
+    purchaseId: generatedDeclined.id,
+    status: RefundStatus.Declined,
+    reason:
+      "I started the course but I am not sure it is for me. Could I have a refund?",
+    requestedAt: declinedRequestedAt,
+    resolvedAt: dayAfter(declinedRequestedAt, 1),
+    resolvedByUserId: admin.id,
+    decisionNote:
+      "Our records show you have already completed most of this course, so it is outside the Refund Policy. You keep full access to the course.",
+  });
+
+  console.log("Created 4 refund requests (3 requested, 1 declined).");
 
   // ─── Flush watch events ───
   // Batched: the heartbeat makes these by far the largest table, and one
@@ -2776,6 +2874,9 @@ This course is still in draft while the cluster examples are rewritten against t
   );
   console.log(
     `  Teams: ${countRows(schema.teams)}, seats: ${countRows(schema.seats)} (${countRows(schema.seats, isNotNull(schema.seats.claimedByUserId))} claimed)`
+  );
+  console.log(
+    `  Refund requests: ${countRows(schema.refunds)} (${countRows(schema.refunds, eq(schema.refunds.status, RefundStatus.Requested))} requested, ${countRows(schema.refunds, eq(schema.refunds.status, RefundStatus.Declined))} declined)`
   );
 }
 
