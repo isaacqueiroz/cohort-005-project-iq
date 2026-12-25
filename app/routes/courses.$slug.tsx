@@ -34,6 +34,7 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Megaphone,
   Pencil,
   PlayCircle,
   Users,
@@ -45,13 +46,11 @@ import { data, isRouteErrorResponse } from "react-router";
 import { formatDuration, formatPrice } from "~/lib/utils";
 import { renderMarkdown } from "~/lib/markdown.server";
 import { resolveCountry } from "~/lib/country.server";
-import {
-  calculatePppPrice,
-  getCountryTierInfo,
-} from "~/lib/ppp";
+import { calculatePppPrice, getCountryTierInfo } from "~/lib/ppp";
 import { parseFormData } from "~/lib/validation";
 import { MAX_RATING, MIN_RATING } from "~/lib/ratings";
 import { StarRating, StarRatingInput } from "~/components/star-rating";
+import { CardRowSlot, CourseSlot, Switcher } from "~/prototype-announcements"; // PROTOTYPE
 
 function getCourseBySlug(slug: string) {
   return db.select().from(courses).where(eq(courses.slug, slug)).get();
@@ -302,7 +301,10 @@ function findRating(userId: number, courseId: number) {
     .select()
     .from(courseRatings)
     .where(
-      and(eq(courseRatings.userId, userId), eq(courseRatings.courseId, courseId))
+      and(
+        eq(courseRatings.userId, userId),
+        eq(courseRatings.courseId, courseId)
+      )
     )
     .get();
 }
@@ -433,6 +435,12 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
   return {
     course: courseWithDetails,
+    // PROTOTYPE
+    studentCount: db
+      .select({ count: sql<number>`count(*)` })
+      .from(enrollments)
+      .where(eq(enrollments.courseId, course.id))
+      .get()!.count,
     salesCopyHtml,
     lessonCount,
     enrolled,
@@ -546,6 +554,7 @@ export default function CourseDetail({ loaderData }: Route.ComponentProps) {
     ratingSummary,
     userRating,
     refundOffer,
+    studentCount,
   } = loaderData;
   const isInstructor = currentUserId === course.instructorId;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -655,12 +664,23 @@ export default function CourseDetail({ loaderData }: Route.ComponentProps) {
         <div className="mb-3 flex items-start justify-between gap-4">
           <h1 className="text-4xl font-bold">{course.title}</h1>
           {currentUserId === course.instructorId && (
-            <Link to={`/instructor/${course.id}`}>
-              <Button variant="outline" size="sm" className="shrink-0">
-                <Pencil className="mr-1.5 size-3.5" />
-                Edit Course
-              </Button>
-            </Link>
+            <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              {/* PROTOTYPE */}
+              {course.status !== "draft" && (
+                <Link to="?variant=A&tab=news&compose=1" preventScrollReset>
+                  <Button size="sm">
+                    <Megaphone className="mr-1.5 size-3.5" />
+                    New announcement
+                  </Button>
+                </Link>
+              )}
+              <Link to={`/instructor/${course.id}`}>
+                <Button variant="outline" size="sm">
+                  <Pencil className="mr-1.5 size-3.5" />
+                  Edit Course
+                </Button>
+              </Link>
+            </div>
           )}
         </div>
         <StarRating
@@ -694,133 +714,142 @@ export default function CourseDetail({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      {/* Two-column: sales copy left, sidebar right */}
-      <div className="grid gap-8 lg:grid-cols-3">
-        {/* Left column: sales copy + course content */}
-        <div className="lg:col-span-2">
-          <div
-            className="prose prose-neutral dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: salesCopyHtml }}
-          />
-
-          {/* Bottom CTA */}
-          {!enrolled && !isInstructor && (
-            <div className="mt-8 rounded-lg border bg-muted/50 p-6">
-              <h3 className="mb-2 text-lg font-semibold">
-                Ready to get started?
-              </h3>
-              <p className="mb-4 text-sm text-muted-foreground">
-                Join this course and start learning today.
-              </p>
-              {enrollButton}
-            </div>
-          )}
-
-          <div className="mt-8">
-            <CourseContent
-              course={course}
-              enrolled={enrolled}
-              isInstructor={isInstructor}
-              lessonProgressMap={lessonProgressMap}
+      <CourseSlot
+        canRead={enrolled || isInstructor}
+        owner={isInstructor}
+        students={studentCount}
+        courseTitle={course.title}
+      >
+        {/* Two-column: sales copy left, sidebar right */}
+        <div className="grid gap-8 lg:grid-cols-3">
+          {/* Left column: sales copy + course content */}
+          <div className="lg:col-span-2">
+            <div
+              className="prose prose-neutral dark:prose-invert max-w-none"
+              dangerouslySetInnerHTML={{ __html: salesCopyHtml }}
             />
-          </div>
-        </div>
 
-        {/* Right column: progress/enrollment card */}
-        <div className="space-y-6">
-          <Card className="sticky top-6">
-            <CardHeader>
-              <h2 className="text-lg font-semibold">
-                {isInstructor
-                  ? "Your Course"
-                  : enrolled
-                    ? "Your Progress"
-                    : "Get Started"}
-              </h2>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isInstructor ? (
-                <Link to={`/instructor/${course.id}`}>
-                  <Button className="w-full">
-                    <Pencil className="mr-2 size-4" />
-                    Manage Course
-                  </Button>
-                </Link>
-              ) : enrolled ? (
-                <>
-                  <div className="mb-2 flex items-center justify-between text-sm">
-                    <span>{progress}% complete</span>
-                  </div>
-                  <div className="mb-4 h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  {course.modules.length > 0 &&
-                    (() => {
-                      const targetLessonId =
-                        nextLessonId ?? course.modules[0].lessons[0]?.id;
-                      return targetLessonId ? (
-                        <Link
-                          to={`/courses/${course.slug}/lessons/${targetLessonId}`}
-                        >
-                          <Button className="w-full">
-                            <PlayCircle className="mr-2 size-4" />
-                            {progress > 0
-                              ? "Continue Learning"
-                              : "Start Course"}
-                          </Button>
-                        </Link>
-                      ) : null;
-                    })()}
-                  <Link to={teamPurchaseLink}>
-                    <Button variant="outline" className="w-full">
-                      <Users className="mr-2 size-4" />
-                      Buy More Seats
+            {/* Bottom CTA */}
+            {!enrolled && !isInstructor && (
+              <div className="mt-8 rounded-lg border bg-muted/50 p-6">
+                <h3 className="mb-2 text-lg font-semibold">
+                  Ready to get started?
+                </h3>
+                <p className="mb-4 text-sm text-muted-foreground">
+                  Join this course and start learning today.
+                </p>
+                {enrollButton}
+              </div>
+            )}
+
+            <div className="mt-8">
+              <CourseContent
+                course={course}
+                enrolled={enrolled}
+                isInstructor={isInstructor}
+                lessonProgressMap={lessonProgressMap}
+              />
+            </div>
+          </div>
+
+          {/* Right column: progress/enrollment card */}
+          <div className="space-y-6">
+            <Card className="sticky top-6">
+              <CardHeader>
+                <h2 className="text-lg font-semibold">
+                  {isInstructor
+                    ? "Your Course"
+                    : enrolled
+                      ? "Your Progress"
+                      : "Get Started"}
+                </h2>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {(enrolled || isInstructor) && <CardRowSlot />}
+                {isInstructor ? (
+                  <Link to={`/instructor/${course.id}`}>
+                    <Button className="w-full">
+                      <Pencil className="mr-2 size-4" />
+                      Manage Course
                     </Button>
                   </Link>
-                  <RateCourse userRating={userRating} />
-                  {refundOffer && (
-                    <RequestRefund
-                      slug={course.slug}
-                      purchaseId={refundOffer.purchaseId}
-                      amount={refundOffer.amount}
-                    />
-                  )}
-                </>
-              ) : (
-                enrollButton
-              )}
-              <div className="space-y-2 pt-2 text-sm text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="size-4" />
-                  <span>{lessonCount} lessons</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Clock className="size-4" />
-                  <span>
-                    {formatDuration(totalDuration, true, false, false)} total
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <UserAvatar
-                    name={course.instructorName}
-                    avatarUrl={course.instructorAvatarUrl}
-                    className="size-5"
-                  />
-                  <span>Taught by {course.instructorName}</span>
-                </div>
-                {course.instructorBio && (
-                  <p className="mt-2 text-xs leading-relaxed">
-                    {course.instructorBio}
-                  </p>
+                ) : enrolled ? (
+                  <>
+                    <div className="mb-2 flex items-center justify-between text-sm">
+                      <span>{progress}% complete</span>
+                    </div>
+                    <div className="mb-4 h-2 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                    {course.modules.length > 0 &&
+                      (() => {
+                        const targetLessonId =
+                          nextLessonId ?? course.modules[0].lessons[0]?.id;
+                        return targetLessonId ? (
+                          <Link
+                            to={`/courses/${course.slug}/lessons/${targetLessonId}`}
+                          >
+                            <Button className="w-full">
+                              <PlayCircle className="mr-2 size-4" />
+                              {progress > 0
+                                ? "Continue Learning"
+                                : "Start Course"}
+                            </Button>
+                          </Link>
+                        ) : null;
+                      })()}
+                    <Link to={teamPurchaseLink}>
+                      <Button variant="outline" className="w-full">
+                        <Users className="mr-2 size-4" />
+                        Buy More Seats
+                      </Button>
+                    </Link>
+                    <RateCourse userRating={userRating} />
+                    {refundOffer && (
+                      <RequestRefund
+                        slug={course.slug}
+                        purchaseId={refundOffer.purchaseId}
+                        amount={refundOffer.amount}
+                      />
+                    )}
+                  </>
+                ) : (
+                  enrollButton
                 )}
-              </div>
-            </CardContent>
-          </Card>
+                <div className="space-y-2 pt-2 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="size-4" />
+                    <span>{lessonCount} lessons</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Clock className="size-4" />
+                    <span>
+                      {formatDuration(totalDuration, true, false, false)} total
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <UserAvatar
+                      name={course.instructorName}
+                      avatarUrl={course.instructorAvatarUrl}
+                      className="size-5"
+                    />
+                    <span>Taught by {course.instructorName}</span>
+                  </div>
+                  {course.instructorBio && (
+                    <p className="mt-2 text-xs leading-relaxed">
+                      {course.instructorBio}
+                    </p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
+      </CourseSlot>
+      <Switcher />
     </div>
   );
 }

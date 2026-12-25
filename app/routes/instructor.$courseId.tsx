@@ -55,6 +55,12 @@ import {
   Globe,
   FileText,
 } from "lucide-react";
+import {
+  EditorButtonC,
+  EditorTabA,
+  Switcher,
+  useVariant,
+} from "~/prototype-announcements"; // PROTOTYPE
 import { data, isRouteErrorResponse } from "react-router";
 import { z } from "zod";
 import { parseFormData, parseParams } from "~/lib/validation";
@@ -1500,6 +1506,7 @@ export default function InstructorCourseEditor({
   const salesCopyFetcher = useFetcher();
   const priceFetcher = useFetcher();
   const pppFetcher = useFetcher();
+  const variant = useVariant(); // PROTOTYPE
 
   const [salesCopy, setSalesCopy] = useState(course.salesCopy);
   const salesCopyHasChanges = salesCopy !== course.salesCopy;
@@ -1693,6 +1700,28 @@ export default function InstructorCourseEditor({
             Slug: /courses/{course.slug}
           </span>
         </div>
+        {variant === "B" && (
+          <Link
+            to={`/courses/${course.slug}?variant=B`}
+            className="mt-4 inline-block px-3 text-sm text-primary underline"
+          >
+            Post announcements on the course page
+          </Link>
+        )}
+        {variant === "C" && (
+          <div className="px-3">
+            <EditorButtonC
+              students={enrollmentCount}
+              courseTitle={course.title}
+            />{" "}
+            <Link
+              to={`/courses/${course.slug}?variant=C&view=announcements`}
+              className="ml-2 text-sm text-muted-foreground underline"
+            >
+              View posted
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -1714,7 +1743,13 @@ export default function InstructorCourseEditor({
             <Users className="size-4" />
             Students
           </TabsTrigger>
+          {variant === "A" && (
+            <TabsTrigger value="announcements">Announcements</TabsTrigger>
+          )}
         </TabsList>
+        <TabsContent value="announcements" className="mt-6">
+          <EditorTabA students={enrollmentCount} />
+        </TabsContent>
 
         {/* Content Tab */}
         <TabsContent value="content" className="mt-6">
@@ -2213,6 +2248,7 @@ export default function InstructorCourseEditor({
           )}
         </TabsContent>
       </Tabs>
+      <Switcher />
     </div>
   );
 }

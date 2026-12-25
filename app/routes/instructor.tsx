@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Plus,
   Users,
+  Megaphone,
 } from "lucide-react";
 import { CourseImage } from "~/components/course-image";
 import { data, isRouteErrorResponse } from "react-router";
@@ -263,7 +264,19 @@ export default function InstructorDashboard({
                   </div>
                 </div>
               </CardContent>
-              <CardFooter>
+              <CardFooter className="flex-col gap-2">
+                {/* PROTOTYPE (#11) */}
+                {course.status !== "draft" && (
+                  <Link
+                    to={`/courses/${course.slug}?variant=A&tab=news&compose=1`}
+                    className="w-full"
+                  >
+                    <Button className="w-full">
+                      <Megaphone className="mr-2 size-4" />
+                      New announcement
+                    </Button>
+                  </Link>
+                )}
                 <Link to={`/instructor/${course.id}`} className="w-full">
                   <Button className="w-full" variant="outline">
                     <BookOpen className="mr-2 size-4" />
