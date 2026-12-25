@@ -88,3 +88,31 @@ _Avoid_: Cancellation offer
 
 **Refundable Amount**:
 What a Refund for a Purchase would pay out: always the amount actually paid for it.
+
+### Notifications
+
+**Announcement**:
+A message an Instructor posts to one of their courses, for the Students enrolled on it.
+_Avoid_: Broadcast, Update
+
+**Notification**:
+Something Cadence tells one Student has happened, such as a new Announcement or a reply to their comment. It is the same Notification however it reaches them.
+_Avoid_: Alert, Push (for the Notification itself)
+
+**Completion**:
+A Student having finished every lesson in a module or a course, reached by their own action. Once reached it stands, even if lessons are added later. Quizzes don't count towards it.
+
+**Milestone**:
+A Completion that Cadence tells the Student about: a module or a course.
+_Avoid_: Achievement, Badge
+
+**Inactive**:
+A Student who has done no learning for seven days while still having a course to complete. It describes the Student across all their courses, never one course.
+_Avoid_: Quiet, Idle, Dormant
+
+**Reminder**:
+A Notification asking an Inactive Student to come back to a course.
+_Avoid_: Nudge
+
+**Lapsed**:
+A Student who has lost their Enrollment on a course but still has progress on it.
