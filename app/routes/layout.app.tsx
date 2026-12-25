@@ -2,6 +2,7 @@ import { Outlet } from "react-router";
 import type { Route } from "./+types/layout.app";
 import { Sidebar } from "~/components/sidebar";
 import { DevUI } from "~/components/dev-ui";
+import { NotificationsPrototype } from "~/prototype-notifications/shell";
 import { Toaster } from "sonner";
 import { getCurrentUserId, getDevCountry } from "~/lib/session";
 import { getCountryTierInfo, COUNTRIES } from "~/lib/ppp";
@@ -227,16 +228,38 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
     isTeamAdmin: userIsTeamAdmin,
   } = loaderData;
 
+  // PROTOTYPE (#8): only Students get Notifications, and never in production.
+  const prototype = import.meta.env.DEV && currentUser?.role === "student";
+
   return (
     <div className="flex h-screen overflow-hidden">
-      <Sidebar
-        currentUser={currentUser}
-        recentCourses={recentCourses}
-        isTeamAdmin={userIsTeamAdmin}
-      />
-      <main className="flex-1 overflow-y-auto">
-        <Outlet />
-      </main>
+      {prototype ? (
+        <NotificationsPrototype
+          sidebar={({ header, nav }) => (
+            <Sidebar
+              currentUser={currentUser}
+              recentCourses={recentCourses}
+              isTeamAdmin={userIsTeamAdmin}
+              headerSlot={header}
+              navSlot={nav}
+              className="hidden md:flex"
+            />
+          )}
+        >
+          <Outlet />
+        </NotificationsPrototype>
+      ) : (
+        <>
+          <Sidebar
+            currentUser={currentUser}
+            recentCourses={recentCourses}
+            isTeamAdmin={userIsTeamAdmin}
+          />
+          <main className="flex-1 overflow-y-auto">
+            <Outlet />
+          </main>
+        </>
+      )}
       <DevUI
         users={users}
         currentUser={currentUser}

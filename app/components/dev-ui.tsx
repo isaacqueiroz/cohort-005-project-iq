@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, useLocation } from "react-router";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -44,6 +44,10 @@ export function DevUI({ users, currentUser, devCountry, countryTierInfo, countri
   const [minimized, setMinimized] = useState(false);
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  // PROTOTYPE (#8): start collapsed on phones so it does not cover the UI.
+  useEffect(() => {
+    if (window.innerWidth < 768) setMinimized(true);
+  }, []);
   if (minimized) {
     return (
       <div className="fixed bottom-4 right-4 z-50">
